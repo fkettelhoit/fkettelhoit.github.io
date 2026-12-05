@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="../../../styles/style.css" />
+<title>Never implicitly growing lists on the stack</title>
+</head>
+<body>
+<p><a href="../../..#notes">Notes</a><br />2026/11/28</p>
+<h1>Never implicitly growing lists on the stack</h1>
+<p>Instead of <a href="./07.html">growing lists on the stack</a>, here's a better idea:</p>
+<p>Pushing or setting an element when the list doesn't have enough capacity (because the element would need to be allocated and stored as part of the list) simply fails. It is then up to the user to decide what to do: Either grow the list manually (which would then move the entire stack above the list) or do something else (e.g. abort the allocation or store the element somewhere else).</p>
+<p>This fits the idea of a purely functional language with explicit mutable references (of which only one can exist at any point in time, thus guaranteeing referential transparency), because reads can never fail because of borrowing/mutation, but writes can: Either because there's no capacity or because an immutable reference still exists at the time of the attempted write. Both are fundamentally lifetime issues and can then be handled explicitly by the user instead of implicitly by the language runtime.</p>
+<h2>Lists</h2>
+<p>In addition to the following operations...</p>
+<ul><li><code>get()</code>, <code>last()</code>, <code>length()</code>, which work with either immutable or mutable references</li><li><code>set()</code>, <code>pop()</code>, <code>push()</code>, which require a mutable reference and can fail</li></ul>
+<p>...a list also supports the following operations for dealing with capacity:</p>
+<ul><li><code>capacity()</code> (either immutable/mutable ref), returns the unused slots</li><li><code>grow()</code> (requires a mutable ref), expands the capacity</li></ul>
+<p>Since the capacity can only <em>change</em> through an exclusively owned mutable reference, <em>reading</em> <code>capacity()</code> doesn't need a mutable reference.</p>
+<h2>Regions</h2>
+<p>Regions/arenas cannot be handled the same way because regions support adopting elements without requiring a mutable reference. A region can thus grow while other immutable references exist, which is fine because readers cannot observe other readers of a region, but this also implies that exposing the capacity through immutable references would break referential transparency. This is why regions support the following operations:</p>
+<ul><li><code>adopt()</code>, which works with either immutable or mutable references</li><li><code>capacity()</code>, <code>grow()</code>, both requiring mutable references</li></ul>
+<p>So what happens when <code>adopt()</code> is called on a region that is out of capacity? Failing (like lists do) is not an option because <code>adopt()</code> does not require exclusive ownership. Failing would thus depend on how other readers have used the region and break referential transparency.</p>
+<p>Instead, <code>adopt()</code> simply turns into a no-op when a region is full, thus keeping the element that was meant to be allocated on the top of the stack. That doesn't affect correctness and is simply slightly less performant because the element might be compacted and moved more than if it had been kept in the region.</p>
+<p>This feels more magical and potentially hard to predict than growing the region and <a href="./07.html">moving the stack above it</a> but is probably a better choice because it guarantees that the stack is never moved because something grows without an explicit <code>grow()</code>, neither for lists nor for regions. Having a single clear principle here feels important. That said, it would still be possible to simply double the size of the region and move the stack above it, if the implicit no-ops ever turn out to be a problem.</p>
+<footer>Want to become a better programmer? <a href="https://www.recurse.com/scout/click?t=764048f99cede394c1905c64e1545a5d">Join the Recurse Center!</a></footer>
+
+</body></html>

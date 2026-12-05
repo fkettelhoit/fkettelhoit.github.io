@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="../../../styles/style.css" />
+<title>Mutable shadow borrowing</title>
+</head>
+<body>
+<p><a href="../../..#notes">Notes</a><br />2026/11/30</p>
+<h1>Mutable shadow borrowing</h1>
+<p>There's something interesting we can do if older values are guaranteed to sit lower on the stack than younger ones and <a href="./29.html">heap fragments are never referenced directly</a>. Last-use analysis usually prevents in-place mutation in a purely functional language if the original value will be used again later. But we can relax this slightly by allowing mutability for <em>shadowed</em> variables if there are no other references (but the original reference will come back into scope when the shadowing ends). Here's an example:</p>
+<pre><code>x = mut([1, 2])
+{
+    x = push(x, 3)
+    print(x) // [1, 2, 3]
+}
+print(x) // [1, 2]
+</code></pre>
+<p>In a language like Rust, we could mutably reborrow in the inner scope, but any mutations then remain observable in the outer scope. If we want to keep any mutation in the inner scope unobservable in the outer scope, it seems we can't push onto <code>x</code> in the inner scope, because the mutable borrow from the outer scope is merely shadowed and the original <code>x</code> will come back into scope for the second <code>print(x)</code>.</p>
+<p>But that's too restrictive. The mutation in the inner scope is not destructive to <code>x</code> as long as we're only pushing/popping/setting <em>new</em> elements and never mutate the existing ones of <code>x</code>. Mutating the borrowed value is then fine as long as we guarantee that we “give it back unchanged” once we're done with it, by truncating it to its old length.</p>
+<p>This is easy if our lifetime system already follows a stack-based model where older values sit lower on the stack than younger ones. We only need to keep a watermark that stores the original length of <code>x</code> as part of the mutable borrow in the inner scope. When the inner scope ends and the mutable borrow goes out of scope, we truncate <code>x</code> to its original length. Any mutations that would write to a stack location lower than the watermark simply fail since they would violate referential transparency.</p>
+<p>One important detail is that the <code>capacity()</code> of the shadowed variable must also be restored to its original <em>logical</em> capacity, even if we ended up growing the underlying allocation as part of the inner scope. This doesn't mean that we need to undo a heap allocation and move it back into a smaller heap fragment, however. We merely need a way to reduce the <em>logical</em> capacity, thus guaranteeing that e.g. a <code>push()</code> fails when it would need more than the available logical capacity, even if the heap fragment is bigger. The next <code>grow()</code> could then reuse the underlying physical heap fragment if it's still big enough for the new logical capacity.</p>
+<p>Would such a system be useful? Hard to say without using it in practice, but it could potentially be useful for append-only patterns where it would be inconvenient if we needed to copy the entire list <code>x</code> every time we wanted to briefly append and then remove something as part of an inner scope. This is the case for a lot of purely functional algorithms that use a stack but would like to avoid cons lists. With mutable shadow borrowing that's possible.</p>
+<footer>Want to become a better programmer? <a href="https://www.recurse.com/scout/click?t=764048f99cede394c1905c64e1545a5d">Join the Recurse Center!</a></footer>
+
+</body></html>
