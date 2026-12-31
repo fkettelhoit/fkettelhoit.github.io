@@ -17,6 +17,16 @@
   font-display: block;
 }
 
+/* licensed font, must not be added to this public repo */
+@font-face {
+  font-family: "SangBleu Empire";
+  src: url("https://www.wittgensteinnachlass.com/fonts/sangbleu/SangBleuEmpire-Bold-WebS.woff2")
+    format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
 :root {
   --color-text: #444;
   --color-heading: #000;
@@ -80,21 +90,6 @@ section::before {
   border-bottom: var(--line-thickness) solid var(--color-heading);
 }
 
-@media (max-width: 48rem) {
-  body {
-    margin-left: calc(mod(100vw, 2rem) / 2);
-    margin-right: calc(mod(100vw, 2rem) / 2);
-  }
-
-  nav > ul {
-    display: block;
-  }
-
-  section {
-    margin-left: 2rem;
-  }
-}
-
 h1,
 h2,
 h3 {
@@ -104,8 +99,8 @@ h3 {
 h1,
 h2 {
   font-weight: 700;
-  font-family: "Imbue", serif;
-  font-style: italic;
+  font-family: "SangBleu Empire", "Imbue", serif;
+  font-style: normal;
 }
 
 h1 {
@@ -125,7 +120,7 @@ h3 {
   font-size: 1rem;
   line-height: 2rem;
   font-weight: 700;
-  font-style: italic;
+  font-style: normal;
   margin: 4rem 0 0rem 0;
   display: flex;
   align-items: flex-start;
@@ -142,8 +137,7 @@ h3::after {
 }
 
 h1,
-h2,
-ul {
+h2 {
   text-wrap: balance;
 }
 
@@ -272,5 +266,30 @@ a[href*="//"]:visited {
     color: var(--color-link-active);
     background-color: var(--color-link-bg-active);
     z-index: 999;
+  }
+}
+
+@media (max-width: 48rem) {
+  body {
+    margin-left: calc(mod(100vw, 2rem) / 2);
+    margin-right: calc(mod(100vw, 2rem) / 2);
+  }
+
+  h1 {
+    font-size: 4rem;
+    line-height: 4rem;
+  }
+
+  h2 {
+    font-size: 2rem;
+    line-height: 2rem;
+  }
+
+  nav > ul {
+    display: block;
+  }
+
+  section {
+    margin-left: 2rem;
   }
 }
