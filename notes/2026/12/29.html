@@ -1,0 +1,85 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="../../../styles/style.css" />
+<title>Borrow from the past, copy from the future</title>
+</head>
+<body>
+<p><a href="../../..#notes">Notes</a><br />2026/12/29</p>
+<h1>Borrow from the past, copy from the future</h1>
+<p>One of Kombucha's goals is to be a <a href="../10/15.html">minimalist-concrete</a> programming language that is as predictable and explicit as possible when it comes to resources and allocation. In particular, Kombucha tries to avoid doing any sort of expensive copying of large data structures implicitly behind the scenes. For example, when a writer tries to mutate a list that is borrowed by a reader, Kombucha could just copy-on-write the list, but it instead <em>fails</em> the write so that the programmer can decide whether to explicitly copy the data structure or do something else.</p>
+<p>However, there's one situation where Kombucha implicitly copies a large list:</p>
+<pre><code>x = mut([])
+y = [1, 2, 3]
+push(x, y) // copies the full list y into x
+</code></pre>
+<p>Why not just store a reference to <code>y</code> in <code>x</code>? Because Kombucha preserves the following principles:</p>
+<h2>Lifetime == stack layout</h2>
+<p>Everything is sitting on a stack and references can only point backwards on the stack. This guarantees that the lifetime of values <em>is</em> the physical stack layout, because older values are lower on the stack than younger values. Younger values can point to older values, but never vice versa. So if we want to push a younger value onto an older list, we have to store the (currently) younger value at a lower stack position than the older value.</p>
+<h2>Writes never fail because of lifetime ordering</h2>
+<p>We could just decide that any write that would violate backwards-only references simply fails. It would then be possible to push references to older values onto younger lists, but not the other way around. But this would mean that the following two programs behave differently:</p>
+<pre><code>// succeeds
+y = [1, 2, 3]
+x = mut([])
+push(x, y)
+
+// fails
+x = mut([])
+y = [1, 2, 3]
+push(x, y)
+</code></pre>
+<p>Here we have merely reordered data that is (before the push) fully independent. This would mean that writes can fail because of implementation details. Writes can fail if mutation could be observed by other readers or if the destination has insufficient capacity, but never merely because the inserted value is younger than its destination.</p>
+<h2>Introducing/eliminating bindings is referentially transparent</h2>
+<p>Merely replacing an immutable value with a variable that holds that immutable value should never lead to a different program behavior. Similarly, inlining a variable and replacing it with its definition should not lead to a different program behavior either.</p>
+<p>So the following...</p>
+<pre><code>y = [1, 2, 3]
+x = mut([])
+x = push(x, y)
+</code></pre>
+<p>...should be the same as the inlined...</p>
+<pre><code>x = mut([])
+x = push(x, [1, 2, 3])
+</code></pre>
+<p>...which should be the same as...</p>
+<pre><code>x = mut([])
+y = [1, 2, 3]
+x = push(x, y)
+</code></pre>
+<p>But now we're saying that pushing an older value onto a younger list should behave the same as pushing a younger value onto an older list, even though the first can just store a reference but the second can't (since it would have to point from a lower stack position to a higher one).</p>
+<h2>Mutable lists can store refs to immutable values</h2>
+<p>We could solve the problem of storing younger values in older lists by simply always copying anything that is pushed onto a list. Immutable data could still store references, but mutable lists would store everything as full copies, with no references in them. While this might count as a solution, it would make it expensive to store large immutable data structures even in transient mutable data structures such as stacks.</p>
+<h2>The solution: non-atomic copies are (mostly) explicit</h2>
+<p>But this already points to a better solution: Instead of always copying when pushing values onto lists, we merely copy when the value is younger than the list and thus needs to be moved, and only transitively until we reach references to values older than the list:</p>
+<pre><code>a = [1, 2, 3]
+x = mut([])
+b = [4, 5, 6]
+c = [a, b]
+
+// now we copy b and c, but not a
+x = push(x, c)
+</code></pre>
+<p>This is the one place where expensive copies are made implicitly, so that it doesn't matter whether values can be stored as a reference (if they are already older) or need to be copied (if they are younger).</p>
+<h2>The tradeoff: observable through capacity</h2>
+<p>There is one drawback, which we need to accept if we want to expose the capacity of lists in the language: The physical layout is only referentially transparent up to observing the capacity. In other words, if we sometimes have to copy a full list and sometimes just store a reference, inspecting the capacity of a list after the push makes reordering independent expressions or introducing/eliminating a binding observable in the language.</p>
+<pre><code>// capacity shrinks by size of the reference
+y = [1, 2, 3]
+x = mut([])
+x = push(x, y)
+capacity(x)
+
+// capacity shrinks by the size of the list
+x = mut([])
+x = push(x, [1, 2, 3])
+capacity(x)
+</code></pre>
+<p>Even without inspecting the capacity, the difference is observable if there's capacity to store a reference but insufficient capacity to store a full copy.</p>
+<p>That seems acceptable as a tradeoff and better than giving up one of the other principles. After all, even purely functional languages can't guarantee that resources remain fully unobservable, since the runtime complexity of something like <code>x = expensive_computation(y), f(x, x)</code> can differ substantially from a version where we inline the expensive computation and run it twice.</p>
+<p>If we want to restrict observability to writers (but not readers), we can always decide to make <code>capacity()</code> dependent on a mutable reference, which would block readers from observing the consequences of reordering expressions or introducing/eliminating bindings.</p>
+<h2>Copying younger values vs. copy-on-write</h2>
+<p>How does the above idea differ from copy-on-write? Copying younger values is about preserving a lifetime guarantee (that everything is ordered as a stack of backwards-only references), whereas copy-on-write is about isolating mutation so that existing readers can't observe the write. Kombucha fully avoids copy-on-write (which is one of the reasons for going with the stack-based lifetime model), so why is copying younger values acceptable?</p>
+<p>The difference is that copy-on-write copies the entire <em>destination</em>, whereas copying younger values only copies the <em>inserted element</em> (up to older references). This is a significant difference whenever we're successively building up a list, which can quickly become quadratic with copy-on-write.</p>
+<p>The cost of inserting an element should depend on what we're inserting, independent of how much we've already inserted.</p>
+<footer>Want to become a better programmer? <a href="https://www.recurse.com/scout/click?t=764048f99cede394c1905c64e1545a5d">Join the Recurse Center!</a></footer>
+
+</body></html>

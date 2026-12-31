@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="../../../styles/style.css" />
+<title>Kombucha's mantras</title>
+</head>
+<body>
+<p><a href="../../..#notes">Notes</a><br />2026/12/30</p>
+<h1>Kombucha's mantras</h1>
+<h2>Minimal means less to learn, concrete means less to hide.</h2>
+<p>Minimalism reduces how much you need to understand. Concreteness increases how much you can understand.</p>
+<p>This applies to both values and resources. What a program computes and what it costs.</p>
+<h2>Values are transparent, resources are explicit, readers are isolated.</h2>
+<p>Functional programming makes values transparent and isolates readers, but obscures resources.</p>
+<p>Imperative programming makes resources explicit, but obscures values and lets readers and writers interfere.</p>
+<p>Kombucha keeps values transparent and readers isolated, while making resources explicit and observable.</p>
+<p>Comptime controls when computation happens. Stack-based lifetimes control where values live.</p>
+<h2>Malleable is extending from within, symbiotic extending from outside.</h2>
+<p>Macros for extending from within, effects for extending from outside.</p>
+<p>Comptime keeps macros predictable to run and minimal to implement.</p>
+<h2>Predictable costs are better than lower costs.</h2>
+<p>The simpler the mapping between the mental model and the machine, the easier it is to predict costs.</p>
+<p>A predictable language is often not just simpler to implement but also easier to reason about, even if it's slower straight out of the compiler.</p>
+<h2>Four concepts: macros, effects, comptime, lifetimes</h2>
+<p>Macros and effects make Kombucha minimal, while comptime and lifetimes make it concrete.</p>
+<h2>One unifying principle: a flat stack looking backwards</h2>
+<p>Programs and values share a representation. Comptime and runtime share an evaluator. Evaluation and allocation share a stack.</p>
+<p>Because programs are values, the output of one evaluation can become the input of another. Comptime.</p>
+<p>Because ordinary functions can operate on syntactic structure at comptime, the language can extend itself. Macros.</p>
+<p>Because the machine is just a stack, we can yield control to the host and let the host manipulate the stack. Effects.</p>
+<p>Because all references point backwards on the stack, younger values can only reference older values, never the other way around. Lifetimes.</p>
+<p>Because all possible observers of a value must sit above it on the stack, we know where to look before mutating it. Isolated mutation.</p>
+<p>Borrow from the past, copy from the future.</p>
+<footer>Want to become a better programmer? <a href="https://www.recurse.com/scout/click?t=764048f99cede394c1905c64e1545a5d">Join the Recurse Center!</a></footer>
+
+</body></html>
